@@ -229,7 +229,8 @@
     gap: 1rem;
     margin-top: 0.6rem;
   }
-  .preview-bar .hint { margin: 0; }
+  .preview-bar .hint { margin: 0; line-height: 1.5; }
+  .preview-bar code { font-size: 0.95em; color: var(--text-muted); word-break: break-all; }
   .preview-bar .btn-primary { width: auto; padding: 0.55rem 1.5rem; flex: none; }
 
   .preview-container {
@@ -438,7 +439,7 @@
       <div class="photo-credit corner" id="preview-credit" hidden></div>
     </div>
       <div class="preview-bar">
-        <p class="hint">Preview · 16:9 — actual export is 1920×1080 px</p>
+        <p class="hint">Preview · 16:9 — export is 1920×1080 px<br>Saves as <code id="file-name">thumbnail.png</code></p>
         <button class="btn-primary" id="download-btn">Download PNG</button>
       </div>
     </div>
@@ -666,6 +667,26 @@
     };
     reader.readAsDataURL(file);
   });
+
+  // ── File name: first 20 characters of the title + first 15 of the presenter(s) + thumbnail.png ──
+  // e.g. "Introduction-to_Dr-Jane-Smith_thumbnail.png". Only letters, numbers and hyphens, so it is safe
+  // on Windows, Mac, SharePoint, OneDrive, Media Hopper and LEARN.
+  function namePart(text, max) {
+    let s = (text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')   // é → e
+      .replace(/['\u2019]/g, '')                                              // O'Brien → OBrien
+      .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max), lastBreak = cut.lastIndexOf('-');
+    // end on a whole word where that doesn't lose too much, otherwise cut mid-word
+    return (lastBreak >= max * 0.6 ? cut.slice(0, lastBreak) : cut).replace(/-+$/, '');
+  }
+  function thumbnailFileName() {
+    const parts = [namePart(document.getElementById('video-title').value, 20),
+                   namePart(document.getElementById('presenter').value, 15)].filter(Boolean);
+    return [...parts, 'thumbnail.png'].join('_');
+  }
+  function showFileName() { document.getElementById('file-name').textContent = thumbnailFileName(); }
+  ['video-title', 'presenter'].forEach(id => document.getElementById(id).addEventListener('input', showFileName));
 
   // ── Logo card ──
   // Sizes in export pixels (1920 x 1080). The logo is scaled to fit within maxW x maxH,
@@ -1048,7 +1069,7 @@
 
     // Export
     const link = document.createElement('a');
-    link.download = 'thumbnail.png';
+    link.download = thumbnailFileName();
     link.href = canvas.toDataURL('image/png');
     link.click();
 
