@@ -257,28 +257,18 @@
     transition: background 0.2s, opacity 0.2s;
   }
 
-  /* Logo box top-right */
-  /* Fixed-size box: matches the PNG export exactly (38% wide x 18.5% tall,
-     padding = 12% of box height = 1.25% of width). Uploaded logos are
-     scaled to fit inside it and cannot be resized. */
+  /* Logo card top-right: a white card sized to the logo itself. Its position and size are
+     set from logoLayout() in the script, the same numbers the PNG export uses. */
   .logo-box {
     position: absolute;
-    top: 0;
-    right: 0;
-    background: white;
-    width: 38%;
-    height: 18.5%;
-    padding: 1.25%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background: #ffffff;
+    border-radius: calc(17 / 1920 * 100cqw);
+    box-shadow: 0 calc(6 / 1920 * 100cqw) calc(24 / 1920 * 100cqw) rgba(0,0,0,0.25);
   }
 
   .logo-box img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     display: block;
   }
@@ -565,7 +555,7 @@
             <input type="file" id="logo-upload" accept="image/png,image/jpeg,image/svg+xml,image/webp">
             <span id="logo-upload-text">Click to choose your logo</span>
           </label>
-          <p class="hint">Your logo is scaled to fit the white box in the top-right corner. A wide logo on a white or transparent background works best. Untick to go back to the Edinburgh Medical School logo.</p>
+          <p class="hint">Your logo sits on a white card in the top-right corner, and the card is sized to fit it. A logo on a white or transparent background with no extra space around it works best. Untick to go back to the Edinburgh Medical School logo.</p>
         </div>
       </div>
     </section>
@@ -677,11 +667,34 @@
     reader.readAsDataURL(file);
   });
 
-  // Logo upload (replace only — size is fixed by the logo box)
+  // ── Logo card ──
+  // Sizes in export pixels (1920 x 1080). The logo is scaled to fit within maxW x maxH,
+  // and the white card wraps it with even padding, set in from the top-right corner.
+  const LOGO = { top: 38, right: 58, padX: 33, padY: 25, maxW: 660, maxH: 138, radius: 17 };
+  function logoLayout(nw, nh) {
+    if (!nw || !nh) { nw = LOGO.maxW; nh = LOGO.maxH; }      // e.g. an SVG with no set size
+    const s = Math.min(LOGO.maxW / nw, LOGO.maxH / nh);
+    const lw = nw * s, lh = nh * s;
+    const w = lw + LOGO.padX * 2, h = lh + LOGO.padY * 2;
+    return { x: 1920 - LOGO.right - w, y: LOGO.top, w, h, lw, lh };
+  }
+
+  // Logo upload
   const logoImg      = document.getElementById('logo-image');
   const logoInput    = document.getElementById('logo-upload');
   const logoText     = document.getElementById('logo-upload-text');
   const DEFAULT_LOGO = { src: logoImg.src, alt: logoImg.alt };
+  const logoBoxEl = document.querySelector('.logo-box');
+  function placeLogoCard() {
+    const L = logoLayout(logoImg.naturalWidth, logoImg.naturalHeight);
+    Object.assign(logoBoxEl.style, {
+      left: (L.x / 1920 * 100) + '%', top: (L.y / 1080 * 100) + '%',
+      width: (L.w / 1920 * 100) + '%', height: (L.h / 1080 * 100) + '%',
+      padding: `${LOGO.padY / 1920 * 100}% ${LOGO.padX / 1920 * 100}%`,   // % padding is of the preview width
+    });
+  }
+  logoImg.addEventListener('load', placeLogoCard);
+  if (logoImg.complete) placeLogoCard();
 
   const logoToggle = document.getElementById('logo-toggle');
   const logoBody   = document.getElementById('logo-body');
@@ -958,15 +971,17 @@
     ctx.globalAlpha = 1;
 
     // Logo box (top-right) — white background
-    const logoBoxW = Math.round(W * 0.38);
-    const logoBoxH = Math.round(H * 0.185);
+    // Logo card: white, rounded, soft shadow, sized to the logo
+    const L = logoLayout(logoImg.naturalWidth, logoImg.naturalHeight);
+    const k = W / 1920;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 24 * k; ctx.shadowOffsetY = 6 * k;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(W - logoBoxW, 0, logoBoxW, logoBoxH);
-
-    const logoPad = Math.round(logoBoxH * 0.12);
-    const logoSrc = logoImg.src;
-    await drawImage(ctx, logoSrc, W - logoBoxW + logoPad, logoPad,
-                    logoBoxW - logoPad * 2, logoBoxH - logoPad * 2, false);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(L.x * k, L.y * k, L.w * k, L.h * k, LOGO.radius * k); else ctx.rect(L.x * k, L.y * k, L.w * k, L.h * k);
+    ctx.fill();
+    ctx.restore();
+    await drawImage(ctx, logoImg.src, (L.x + LOGO.padX) * k, (L.y + LOGO.padY) * k, L.lw * k, L.lh * k, false);
 
     // Text block
     const textX = Math.round(W * 0.04);
