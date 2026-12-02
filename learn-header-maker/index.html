@@ -6,7 +6,7 @@
   <title>LEARN Doc Header Maker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -435,6 +435,47 @@
     .bg-btn:hover { border-color: #aaa; }
     .bg-btn.sel { border-color: var(--accent); }
 
+    /* ── Header style (Classic / Block) ── */
+    .style-panel { margin-bottom: 12px; }
+    .style-panel .mode-toggle-row { max-width: 420px; margin-bottom: 8px; }
+    .style-panel .mode-hint { margin-bottom: 0; }
+    .block-fields {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 5px;
+    }
+    .text-input {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: 'Inter', system-ui, sans-serif;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s, color 0.2s;
+    }
+    .text-input:focus { border-color: var(--accent); }
+    .img-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .img-controls.off { opacity: 0.45; }
+    .bg-row.brand .bg-btn { flex-basis: calc(16.66% - 8px); }
+    [hidden] { display: none !important; }
+
     /* ── Flip layout toggle ── */
     .flip-row {
       display: flex;
@@ -523,11 +564,25 @@
     </div>
   </div>
 
+  <div class="panel style-panel">
+    <span class="section-label">Header style</span>
+    <div class="mode-toggle-row" id="style-toggle-row">
+      <button class="mode-btn sel" data-style="classic">Classic</button>
+      <button class="mode-btn" data-style="block">Block</button>
+    </div>
+    <p class="mode-hint" id="style-hint"></p>
+  </div>
+
   <div class="grid-2">
 
     <!-- Image panel -->
     <div class="panel">
       <span class="section-label">Image</span>
+      <div class="img-toggle-row" id="img-toggle-row" hidden>
+        <span class="flip-label">Show image</span>
+        <div class="flip-switch" id="img-switch" title="Add an image to the block header"></div>
+      </div>
+      <div class="img-controls" id="img-controls">
       <label class="upload-label" id="upload-label">
         <span id="upload-text">&#8593; Click to upload image</span>
         <input type="file" accept="image/*,.svg" id="bm-file" style="display:none">
@@ -555,11 +610,23 @@
         <div class="swatches" id="img-colours"></div>
         <p class="recolour-note">Recolouring works best with SVG files or PNG images that have a transparent background (e.g. flat icons or silhouettes). It will not work as expected on photos or images with a white background.</p>
       </div>
+      </div>
     </div>
 
     <!-- Text panel -->
     <div class="panel">
       <span class="section-label">Text</span>
+      <div class="block-fields" id="block-fields" hidden>
+        <div>
+          <label class="field-label" for="bm-label">Label</label>
+          <input class="text-input" type="text" id="bm-label" value="Week" maxlength="20" placeholder="Week">
+        </div>
+        <div>
+          <label class="field-label" for="bm-number">Number</label>
+          <input class="text-input" type="text" id="bm-number" value="01" maxlength="4" placeholder="01">
+        </div>
+      </div>
+      <label class="field-label" for="bm-text" id="title-label" hidden>Title (optional)</label>
       <textarea id="bm-text" rows="2" placeholder="Heading text&hellip;">What is Health?</textarea>
       <div class="slider-row">
         <div class="slider-top">
@@ -568,7 +635,7 @@
         </div>
         <input type="range" min="24" max="160" step="2" value="80" id="bm-fs">
       </div>
-      <div class="slider-row">
+      <div class="slider-row" id="tx-row">
         <div class="slider-top">
           <span class="slider-label">Horizontal position</span>
           <span class="slider-val" id="tx-val">67%</span>
@@ -642,12 +709,29 @@
       {name:"Burgundy",        hex:"#A50034"},
     ];
 
+    /* Each header style keeps its own layout and colours, so switching
+       between Classic and Block doesn't wipe the other style's settings. */
+    const STYLE_DEFAULTS = {
+      classic: { fontSize: 80, textXpct: 67, textYpct: 50, imgXpct: 15, imgHpct: 85,
+                 bgMode: "light", bgColour: "#F0ECD8", textColour: "#041E42", imgColour: null },
+      block:   { fontSize: 84, textXpct: 0,  textYpct: 50, imgXpct: 80, imgHpct: 70,
+                 bgMode: "dark",  bgColour: "#041E42", textColour: "#FFFFFF", imgColour: "#FFFFFF" },
+    };
+    const STYLE_KEYS = Object.keys(STYLE_DEFAULTS.classic);
+    const STYLE_HINTS = {
+      classic: "A plain background with your heading and an optional image.",
+      block:   "A brand-colour block with a label and large number (e.g. Week 01), lighter decorative shapes and an optional title."
+    };
+
     const state = {
+      style: "classic",
+      layouts: JSON.parse(JSON.stringify(STYLE_DEFAULTS)),
       imgObj: null, imgXpct: 15, imgHpct: 85, imgColour: null,
       text: "What is Health?", fontSize: 80,
       textXpct: 67, textYpct: 50,
       bgMode: "light",
       bgColour: "#F0ECD8", textColour: "#041E42",
+      blockLabel: "Week", blockNumber: "01", blockShowImg: false,
       flipped: false,
       fontReady: false,
       placeholderImg: null,
@@ -725,6 +809,7 @@
       const w = Math.round(CW * scale), h = Math.round(CH * scale);
       c.width = w; c.height = h;
       const cx = c.getContext("2d");
+      if (state.style === "block") { drawBlock(cx, w, h, scale, showPlaceholder); return; }
 
       cx.fillStyle = state.bgColour;
       cx.fillRect(0, 0, w, h);
@@ -767,6 +852,114 @@
       drawWrappedText(cx, state.text || " ", tx, ty, maxW, fs * 1.3);
     }
 
+    /* ── Block style ──
+       Base brand colour, with two large circles and a diagonal band drawn in a
+       lighter tint of the same colour. Layout is designed at 1920×320 and scaled. */
+    function tintOf(hex, amount = 0.45) {
+      const n = hex.replace("#", "");
+      const mix = i => Math.round(parseInt(n.slice(i, i + 2), 16) * (1 - amount) + 255 * amount);
+      return `rgb(${mix(0)}, ${mix(2)}, ${mix(4)})`;
+    }
+
+    /* Letter-spaced text drawn one character at a time (canvas letterSpacing
+       isn't supported in every browser yet). Returns the total width. */
+    function spacedWidth(cx, text, spacing) {
+      let wd = 0;
+      for (const ch of text) wd += cx.measureText(ch).width + spacing;
+      return Math.max(wd - spacing, 0);
+    }
+    function drawSpaced(cx, text, x, y, spacing) {
+      cx.textAlign = "left";
+      for (const ch of text) { cx.fillText(ch, x, y); x += cx.measureText(ch).width + spacing; }
+    }
+
+    function drawBlock(cx, w, h, s, showPlaceholder) {
+      const flip = state.flipped;
+      const tint = tintOf(state.bgColour);
+
+      cx.fillStyle = state.bgColour;
+      cx.fillRect(0, 0, w, h);
+
+      // Decorative shapes (mirrored when the layout is flipped)
+      cx.save();
+      if (flip) { cx.translate(w, 0); cx.scale(-1, 1); }
+      cx.fillStyle = tint;
+      cx.globalAlpha = 0.35;
+      cx.beginPath(); cx.arc(1760 * s, 30 * s, 270 * s, 0, Math.PI * 2); cx.fill();
+      cx.globalAlpha = 0.30;
+      cx.beginPath(); cx.arc(1920 * s, 320 * s, 360 * s, 0, Math.PI * 2); cx.fill();
+      cx.globalAlpha = 0.16;
+      cx.beginPath();
+      cx.moveTo(0, 320 * s); cx.lineTo(360 * s, 0); cx.lineTo(560 * s, 0); cx.lineTo(200 * s, 320 * s);
+      cx.closePath(); cx.fill();
+      cx.restore();
+
+      // Optional image
+      let imgBox = null;
+      const activeImg = state.imgObj || (showPlaceholder ? state.placeholderImg : null);
+      if (state.blockShowImg && activeImg) {
+        const ih = (state.imgHpct / 100) * h;
+        const iw = activeImg.width * (ih / activeImg.height);
+        let ix = (state.imgXpct / 100) * w;
+        if (flip) ix = w - ix - iw;
+        const iy = (h - ih) / 2;
+        if (state.imgObj) {
+          drawImageRecoloured(cx, activeImg, ix, iy, iw, ih, state.imgColour);
+        } else {
+          cx.save(); cx.globalAlpha = 0.55;
+          drawImageRecoloured(cx, activeImg, ix, iy, iw, ih, state.imgColour || state.textColour);
+          cx.restore();
+        }
+        imgBox = { x: ix, w: iw };
+      }
+
+      // Label + big number
+      const padX = 84 * s;
+      const label = (state.blockLabel || "").toUpperCase();
+      const num = state.blockNumber || "";
+      cx.fillStyle = state.textColour;
+      cx.textBaseline = "alphabetic";
+
+      cx.font = `400 ${40 * s}px 'Inter', system-ui, sans-serif`;
+      const spacing = 12 * s;
+      const labelW = spacedWidth(cx, label, spacing);
+      drawSpaced(cx, label, flip ? w - padX - labelW : padX, 122 * s, spacing);
+
+      cx.font = `700 ${150 * s}px 'Inter', system-ui, sans-serif`;
+      const numW = cx.measureText(num).width;
+      cx.textAlign = flip ? "right" : "left";
+      cx.fillText(num, flip ? w - padX + 8 * s : padX - 8 * s, 262 * s);
+
+      // Divider + title
+      const title = (state.text || "").trim();
+      if (!title) return;
+      const blockW = Math.max(labelW, numW - 8 * s);
+      const ty = (state.textYpct / 100) * h;
+      const gap = 64 * s;
+      const dividerX = flip ? w - padX - blockW - gap - 4 * s : padX + blockW + gap;
+      cx.save();
+      cx.globalAlpha = 0.6;
+      cx.fillRect(dividerX, ty - 50 * s, 4 * s, 100 * s);
+      cx.restore();
+
+      const fs = state.fontSize * s;
+      cx.font = `600 ${fs}px 'Crimson Pro', Georgia, serif`;
+      cx.textBaseline = "middle";
+      let tx, maxW;
+      if (flip) {
+        tx = dividerX - 46 * s;
+        cx.textAlign = "right";
+        const leftLimit = imgBox && imgBox.x + imgBox.w < tx ? imgBox.x + imgBox.w + 40 * s : 60 * s;
+        maxW = Math.max(tx - leftLimit, 50);
+      } else {
+        tx = dividerX + 4 * s + 46 * s;
+        cx.textAlign = "left";
+        const rightLimit = imgBox && imgBox.x > tx ? imgBox.x - 40 * s : w - 60 * s;
+        maxW = Math.max(rightLimit - tx, 50);
+      }
+      drawWrappedText(cx, state.text, tx, ty, maxW, fs * 1.15);
+    }
+
     /* ── WCAG contrast checking ── */
     function relLum(hex) {
       hex = hex.replace("#", "");
@@ -807,15 +1000,24 @@
 
     /* ── Settings persistence (localStorage) ── */
     const STORAGE_KEY = "learnHeaderMaker.settings.v1";
+    /* Copy the active style's settings into / out of state.layouts */
+    function stashLayout() {
+      const l = state.layouts[state.style];
+      STYLE_KEYS.forEach(k => { l[k] = state[k]; });
+    }
+    function loadLayout(style) {
+      const l = state.layouts[style];
+      STYLE_KEYS.forEach(k => { state[k] = l[k] !== undefined ? l[k] : STYLE_DEFAULTS[style][k]; });
+    }
+
     function saveSettings() {
+      stashLayout();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          text: state.text, fontSize: state.fontSize,
-          textXpct: state.textXpct, textYpct: state.textYpct,
-          imgXpct: state.imgXpct, imgHpct: state.imgHpct,
-          bgMode: state.bgMode, bgColour: state.bgColour,
-          textColour: state.textColour, imgColour: state.imgColour,
-          flipped: state.flipped,
+          text: state.text, flipped: state.flipped,
+          style: state.style, layouts: state.layouts,
+          blockLabel: state.blockLabel, blockNumber: state.blockNumber,
+          blockShowImg: state.blockShowImg,
         }));
       } catch (e) { /* storage unavailable or full — settings just won't persist */ }
     }
@@ -828,7 +1030,11 @@
     function commit() { redraw(); saveSettings(); }
 
     /* ── Font loading ── */
-    document.fonts.load("600 80px 'Crimson Pro'").then(() => {
+    Promise.all([
+      document.fonts.load("600 80px 'Crimson Pro'"),
+      document.fonts.load("400 40px 'Inter'"),
+      document.fonts.load("700 150px 'Inter'"),
+    ]).then(() => {
       state.fontReady = true;
       document.getElementById("font-status").style.display = "none";
       redraw();
@@ -852,6 +1058,9 @@
           state.imgObj = img;
           document.getElementById("upload-label").classList.add("loaded");
           document.getElementById("upload-text").textContent = "\u2713 " + file.name;
+          if (state.style === "block" && !state.blockShowImg) {
+            state.blockShowImg = true; updateImgControls(); saveSettings();
+          }
           redraw();
         };
         img.src = ev.target.result;
@@ -882,6 +1091,12 @@
     document.getElementById("bm-text").addEventListener("input", e => {
       state.text = e.target.value; commit();
     });
+    document.getElementById("bm-label").addEventListener("input", e => {
+      state.blockLabel = e.target.value; commit();
+    });
+    document.getElementById("bm-number").addEventListener("input", e => {
+      state.blockNumber = e.target.value; commit();
+    });
 
     /* ── Background mode toggle (Light / Dark) ── */
     const bgRow = document.getElementById("bg-row");
@@ -889,42 +1104,54 @@
     const modeHint = document.getElementById("mode-hint");
     const MODE_HINTS = {
       light: "Light backgrounds pair with any of the 11 brand colours for text and images.",
-      dark:  "Dark backgrounds are restricted to White text and images, to keep contrast accessible."
+      dark:  "Dark backgrounds are restricted to White text and images, to keep contrast accessible.",
+      block: "Block headers use White text on any of the 11 brand colours. The lighter shapes are drawn automatically from the colour you pick."
     };
 
     ["light", "dark"].forEach(mode => {
       const btn = document.createElement("button");
-      btn.className = "mode-btn" + (mode === state.bgMode ? " sel" : "");
+      btn.className = "mode-btn";
       btn.textContent = mode === "light" ? "Light backgrounds" : "Dark backgrounds";
       btn.addEventListener("click", () => { setBgMode(mode); saveSettings(); });
       btn.dataset.mode = mode;
       modeRow.appendChild(btn);
     });
 
+    /* User picked Light or Dark (Classic style only): reset colours to that mode's defaults */
     function setBgMode(mode) {
       state.bgMode = mode;
-      modeRow.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("sel", b.dataset.mode === mode));
-      modeHint.textContent = MODE_HINTS[mode];
-
-      const bgs = mode === "light" ? LIGHT_BGS : DARK_BGS;
-      state.bgColour = bgs[0].hex;
-      buildBgRow(bgs);
-
-      // Dark backgrounds only permit White text/images, to preserve accessible contrast
+      state.bgColour = (mode === "light" ? LIGHT_BGS : DARK_BGS)[0].hex;
       state.textColour = mode === "light" ? "#041E42" : "#FFFFFF";
       if (mode === "dark" && state.imgColour !== null) state.imgColour = "#FFFFFF";
       if (mode === "light" && state.imgColour === "#FFFFFF") state.imgColour = null;
-      buildImgSwatches(mode);
-      buildTextSwatches(mode);
+      renderColourUI();
       redraw();
     }
 
-    function buildBgRow(bgs) {
+    /* Rebuild the background / text / image colour controls to match the
+       current style and mode, selecting whatever is already in state. */
+    function renderColourUI() {
+      const isBlock = state.style === "block";
+      modeRow.hidden = isBlock;
+      modeRow.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("sel", b.dataset.mode === state.bgMode));
+      modeHint.textContent = isBlock ? MODE_HINTS.block : MODE_HINTS[state.bgMode];
+
+      const bgs = isBlock ? BRAND : (state.bgMode === "light" ? LIGHT_BGS : DARK_BGS);
+      const onDark = isBlock || state.bgMode === "dark";
+      if (!bgs.some(b => b.hex === state.bgColour)) state.bgColour = bgs[0].hex;
+      buildBgRow(bgs, onDark);
+      bgRow.classList.toggle("brand", isBlock);
+
+      const swatchMode = onDark ? "dark" : "light";
+      buildImgSwatches(swatchMode);
+      buildTextSwatches(swatchMode);
+    }
+
+    function buildBgRow(bgs, onDark) {
       bgRow.innerHTML = "";
-      bgs.forEach((bg, i) => {
+      bgs.forEach(bg => {
         const btn = document.createElement("button");
-        const isDark = state.bgMode === "dark";
-        btn.className = "bg-btn" + (isDark ? " on-dark" : "") + (i === 0 ? " sel" : "");
+        btn.className = "bg-btn" + (onDark ? " on-dark" : "") + (bg.hex === state.bgColour ? " sel" : "");
         btn.textContent = bg.name;
         btn.style.background = bg.hex;
         btn.dataset.hex = bg.hex;
@@ -943,11 +1170,13 @@
       const row = document.getElementById("img-colours");
       const hint = document.getElementById("img-colour-name");
       row.innerHTML = "";
+      const palette = mode === "light" ? BRAND : [WHITE];
+      if (state.imgColour !== null && !palette.some(c => c.hex === state.imgColour)) state.imgColour = null;
 
       const origBtn = document.createElement("button");
-      origBtn.className = "swatch swatch-orig sel";
+      origBtn.className = "swatch swatch-orig" + (state.imgColour === null ? " sel" : "");
       origBtn.title = "Original colours";
-      origBtn.textContent = "\u2605";
+      origBtn.textContent = "★";
       origBtn.addEventListener("click", () => {
         row.querySelectorAll(".swatch").forEach(b => b.classList.remove("sel"));
         origBtn.classList.add("sel");
@@ -956,10 +1185,9 @@
       });
       row.appendChild(origBtn);
 
-      const palette = mode === "light" ? BRAND : [WHITE];
       palette.forEach(c => {
         const btn = document.createElement("button");
-        btn.className = "swatch";
+        btn.className = "swatch" + (c.hex === state.imgColour ? " sel" : "");
         btn.style.background = c.hex;
         btn.title = c.name;
         btn.dataset.hex = c.hex;
@@ -972,7 +1200,8 @@
         });
         row.appendChild(btn);
       });
-      hint.textContent = "Original colours";
+      const cur = palette.find(c => c.hex === state.imgColour);
+      hint.textContent = cur ? cur.name : "Original colours";
     }
 
     /* ── Text colour swatches ── */
@@ -980,9 +1209,10 @@
       const row = document.getElementById("text-colours");
       const hint = document.getElementById("text-colour-name");
       row.innerHTML = "";
-
       const palette = mode === "light" ? BRAND : [WHITE];
-      palette.forEach((c, i) => {
+      if (!palette.some(c => c.hex === state.textColour)) state.textColour = palette === BRAND ? "#041E42" : "#FFFFFF";
+
+      palette.forEach(c => {
         const btn = document.createElement("button");
         btn.className = "swatch" + (c.hex === state.textColour ? " sel" : "");
         btn.style.background = c.hex;
@@ -997,50 +1227,94 @@
         });
         row.appendChild(btn);
       });
-      hint.textContent = mode === "light" ? "University Blue" : "White";
+      hint.textContent = palette.find(c => c.hex === state.textColour).name;
     }
 
-    /* ── Restore saved settings, or fall back to defaults ── */
-    const saved = loadSettings();
-    if (saved) {
-      state.text = saved.text ?? state.text;
-      state.fontSize = saved.fontSize ?? state.fontSize;
-      state.textXpct = saved.textXpct ?? state.textXpct;
-      state.textYpct = saved.textYpct ?? state.textYpct;
-      state.imgXpct = saved.imgXpct ?? state.imgXpct;
-      state.imgHpct = saved.imgHpct ?? state.imgHpct;
-      state.flipped = saved.flipped ?? state.flipped;
+    /* ── Header style (Classic / Block) ── */
+    const styleRow = document.getElementById("style-toggle-row");
+    const imgSwitch = document.getElementById("img-switch");
+
+    function syncSliders() {
       setSliderValue("bm-fs", "fs-val", "px", state.fontSize);
       setSliderValue("bm-tx", "tx-val", "%", state.textXpct);
       setSliderValue("bm-ty", "ty-val", "%", state.textYpct);
       setSliderValue("bm-ix", "ix-val", "%", state.imgXpct);
       setSliderValue("bm-ih", "ih-val", "%", state.imgHpct);
-      document.getElementById("bm-text").value = state.text;
     }
 
-    setBgMode(saved && saved.bgMode ? saved.bgMode : "light");
-
-    function selectByHex(rowId, hex) {
-      const row = document.getElementById(rowId);
-      if (hex === null || hex === undefined) {
-        const orig = row.querySelector(".swatch-orig");
-        if (orig) orig.click();
-        return;
-      }
-      const btn = row.querySelector(`[data-hex="${hex}"]`);
-      if (btn) btn.click();
+    function updateImgControls() {
+      const off = state.style === "block" && !state.blockShowImg;
+      imgSwitch.classList.toggle("on", state.blockShowImg);
+      document.getElementById("img-controls").classList.toggle("off", off);
     }
+
+    /* Show/hide the controls that only apply to one style */
+    function applyStyleUI() {
+      const isBlock = state.style === "block";
+      styleRow.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("sel", b.dataset.style === state.style));
+      document.getElementById("style-hint").textContent = STYLE_HINTS[state.style];
+      document.getElementById("block-fields").hidden = !isBlock;
+      document.getElementById("title-label").hidden = !isBlock;
+      document.getElementById("tx-row").hidden = isBlock;
+      document.getElementById("img-toggle-row").hidden = !isBlock;
+      document.getElementById("bm-text").placeholder = isBlock ? "Title, e.g. Introduction to health…" : "Heading text…";
+      updateImgControls();
+      syncSliders();
+      renderColourUI();
+    }
+
+    function setStyle(style) {
+      if (style === state.style) return;
+      stashLayout();
+      state.style = style;
+      loadLayout(style);
+      applyStyleUI();
+      commit();
+    }
+    styleRow.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => setStyle(btn.dataset.style));
+    });
+
+    imgSwitch.addEventListener("click", () => {
+      state.blockShowImg = !state.blockShowImg;
+      updateImgControls();
+      commit();
+    });
+
+    /* ── Restore saved settings, or fall back to defaults ── */
+    const saved = loadSettings();
     if (saved) {
-      if (saved.bgColour) selectByHex("bg-row", saved.bgColour);
-      if (saved.textColour) selectByHex("text-colours", saved.textColour);
-      selectByHex("img-colours", saved.imgColour ?? null);
-      if (saved.flipped) document.getElementById("flip-switch").classList.add("on");
+      state.text = saved.text ?? state.text;
+      state.flipped = saved.flipped ?? state.flipped;
+      state.blockLabel = saved.blockLabel ?? state.blockLabel;
+      state.blockNumber = saved.blockNumber ?? state.blockNumber;
+      state.blockShowImg = saved.blockShowImg ?? state.blockShowImg;
+      if (saved.layouts) {
+        ["classic", "block"].forEach(st => Object.assign(state.layouts[st], saved.layouts[st] || {}));
+      } else {
+        // Settings saved before the Block style existed: they all belong to Classic
+        STYLE_KEYS.forEach(k => { if (saved[k] !== undefined) state.layouts.classic[k] = saved[k]; });
+      }
+      if (saved.style === "block") state.style = "block";
     }
+    loadLayout(state.style);
+    document.getElementById("bm-text").value = state.text;
+    document.getElementById("bm-label").value = state.blockLabel;
+    document.getElementById("bm-number").value = state.blockNumber;
+    if (state.flipped) document.getElementById("flip-switch").classList.add("on");
+    applyStyleUI();
     redraw();
 
     /* ── Filename from header text ── */
     function filenameFromText(text) {
-      const MAX_LEN = 15;
+      if (state.style === "block") {
+        const prefix = slugify(`${state.blockLabel} ${state.blockNumber}`, 30);
+        const title = slugify(text, 15);
+        return ([prefix, title].filter(Boolean).join("-") || "learn-header") + ".png";
+      }
+      return (slugify(text, 15) || "learn-header") + ".png";
+    }
+    function slugify(text, MAX_LEN) {
       let slug = (text || "")
         .toLowerCase()
         .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -1053,8 +1327,7 @@
         const lastHyphen = cut.lastIndexOf("-");
         slug = lastHyphen > MAX_LEN * 0.5 ? cut.slice(0, lastHyphen) : cut;
       }
-      slug = slug.replace(/^-+|-+$/g, "");
-      return (slug || "learn-header") + ".png";
+      return slug.replace(/^-+|-+$/g, "");
     }
 
     /* ── Download ── */
@@ -1089,18 +1362,17 @@
 
       state.text = "What is Health?";
       document.getElementById("bm-text").value = state.text;
-      setSliderValue("bm-fs", "fs-val", "px", 80);
-      setSliderValue("bm-tx", "tx-val", "%", 67);
-      setSliderValue("bm-ty", "ty-val", "%", 50);
-      setSliderValue("bm-ix", "ix-val", "%", 15);
-      setSliderValue("bm-ih", "ih-val", "%", 85);
-      state.fontSize = 80; state.textXpct = 67; state.textYpct = 50;
-      state.imgXpct = 15; state.imgHpct = 85;
+      state.blockLabel = "Week"; state.blockNumber = "01"; state.blockShowImg = false;
+      document.getElementById("bm-label").value = state.blockLabel;
+      document.getElementById("bm-number").value = state.blockNumber;
 
       state.flipped = false;
       flipSwitch.classList.remove("on");
 
-      setBgMode("light");
+      state.layouts = JSON.parse(JSON.stringify(STYLE_DEFAULTS));
+      state.style = "classic";
+      loadLayout("classic");
+      applyStyleUI();
       commit();
     });
 
